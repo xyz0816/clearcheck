@@ -556,33 +556,80 @@ export async function fetchMultiTokens(
   return map;
 }
 
+export interface ProWalletBalanceItem {
+  address: string;
+  tokenType: string;
+  name: string;
+  symbol: string;
+  balance: number;
+  priceUsd: number | null;
+  valueUsd: number | null;
+  liquidityUsd: number | null;
+}
+
 export async function fetchWalletBalancesPro(
   env: WorkerEnv,
   walletAddress: string
-): Promise<Array<{ mint: string; uiAmount: number }> | null> {
+): Promise<{ solBalance: number; solValueUsd: number | null; items: ProWalletBalanceItem[] } | null> {
   if (getApiMode(env) !== "analyst") return null;
   try {
     const raw = await cgOnchainFetch<{
       data?: {
         attributes?: {
           balances?: Array<{
-            token_address?: string;
-            amount?: string | number;
+            address?: string;
+            token_type?: string;
+            name?: string;
+            symbol?: string;
+            decimals?: number;
+            balance?: string | null;
+            balance_raw?: string | null;
+            price_usd?: string | null;
+            value_usd?: string | null;
+            total_reserve_in_usd?: string | null;
           }>;
         };
       };
     }>(
       env,
-      `/networks/solana/wallets/${encodeURIComponent(walletAddress)}/balances`,
+      `/wallets/${encodeURIComponent(walletAddress)}/balances?networks=solana&per_page=50`,
       60_000
     );
     const balances = raw.data?.attributes?.balances ?? [];
-    return balances
-      .map((b) => ({
-        mint: b.token_address ?? "",
-        uiAmount: Number(b.amount ?? 0),
-      }))
-      .filter((b) => b.mint.length >= 32 && Number.isFinite(b.uiAmount) && b.uiAmount > 0);
+    let solBalance = 0;
+    let solValueUsd: number | null = null;
+    const items: ProWalletBalanceItem[] = [];
+
+    for (const b of balances) {
+      const decimals = typeof b.decimals === "number" ? b.decimals : 0;
+      const bal =
+        b.balance !== null && b.balance !== undefined
+          ? Number(b.balance)
+          : b.balance_raw
+            ? Number(b.balance_raw) / Math.pow(10, decimals)
+            : 0;
+      if (!Number.isFinite(bal) || bal <= 0) continue;
+
+      if (b.token_type === "native") {
+        solBalance = bal;
+        solValueUsd = num(b.value_usd);
+        continue;
+      }
+
+      if (!b.address || b.address.length < 32) continue;
+      items.push({
+        address: b.address,
+        tokenType: b.token_type ?? "spl",
+        name: decodeEntities(b.name || `Unknown (${b.address.slice(0, 4)}...${b.address.slice(-4)})`),
+        symbol: decodeEntities(b.symbol || "UNKNOWN"),
+        balance: bal,
+        priceUsd: num(b.price_usd),
+        valueUsd: num(b.value_usd),
+        liquidityUsd: num(b.total_reserve_in_usd),
+      });
+    }
+
+    return { solBalance, solValueUsd, items };
   } catch {
     return null;
   }

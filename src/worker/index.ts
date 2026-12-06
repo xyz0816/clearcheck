@@ -302,13 +302,85 @@ app.get("/api/wallet/:address", async (c) => {
     return c.json({ error: "Invalid Solana wallet address." }, 400);
   }
 
-  const [{ solBalance, holdings: rpcHoldings }, proHoldings] = await Promise.all([
-    fetchSolanaWalletAccounts(c.env, walletAddress),
-    fetchWalletBalancesPro(c.env, walletAddress),
-  ]);
+  // Analyst/Pro mode: use CoinGecko's dedicated Solana wallet balances endpoint first
+  const proData = await fetchWalletBalancesPro(c.env, walletAddress);
+  if (proData && (proData.items.length > 0 || proData.solBalance > 0)) {
+    const metaMap = await fetchMultiTokens(
+      c.env,
+      proData.items.map((i) => i.address)
+    );
 
-  const holdings =
-    proHoldings && proHoldings.length > 0 ? proHoldings : rpcHoldings;
+    const tokens: WalletTokenItem[] = proData.items.map((item) => {
+      const meta = metaMap.get(item.address);
+      const priceUsd = item.priceUsd ?? meta?.priceUsd ?? null;
+      const valueUsd =
+        item.valueUsd ?? (priceUsd !== null ? item.balance * priceUsd : null);
+      const liquidityUsd = item.liquidityUsd ?? meta?.liquidityUsd ?? null;
+      const volume24hUsd = meta?.volume24hUsd ?? null;
+
+      let category: WalletTokenItem["category"] = "verified";
+      let reason = "Liquid Solana market verified on Coingecko.";
+
+      if (priceUsd === null || liquidityUsd === null || liquidityUsd < 5_000) {
+        category = "spam_risk";
+        reason =
+          "Unindexed or near-zero liquidity. Treat unexpected airdrops as suspicious and never click embedded links.";
+      } else if (liquidityUsd < 100_000 || (volume24hUsd !== null && volume24hUsd < 1_000)) {
+        category = "caution";
+        reason =
+          "Thin liquidity or low trading volume. Check full ClearCheck report before swapping.";
+      }
+
+      return {
+        address: item.address,
+        name: meta?.name ?? item.name,
+        symbol: meta?.symbol ?? item.symbol,
+        imageUrl: meta?.imageUrl ?? null,
+        balance: item.balance,
+        priceUsd,
+        valueUsd,
+        liquidityUsd,
+        volume24hUsd,
+        category,
+        reason,
+      };
+    });
+
+    const orderRank = { verified: 0, caution: 1, spam_risk: 2 };
+    tokens.sort((a, b) => {
+      if (orderRank[a.category] !== orderRank[b.category]) {
+        return orderRank[a.category] - orderRank[b.category];
+      }
+      return (b.valueUsd ?? 0) - (a.valueUsd ?? 0);
+    });
+
+    const totalTrackedValueUsd =
+      (proData.solValueUsd ?? 0) +
+      tokens
+        .filter((t) => t.category !== "spam_risk")
+        .reduce((acc, t) => acc + (t.valueUsd ?? 0), 0);
+
+    const report: WalletScanReport = {
+      walletAddress,
+      solBalance: proData.solBalance,
+      solValueUsd: proData.solValueUsd,
+      totalTrackedValueUsd,
+      totalTokenAccounts: tokens.length,
+      verifiedCount: tokens.filter((t) => t.category === "verified").length,
+      cautionCount: tokens.filter((t) => t.category === "caution").length,
+      spamRiskCount: tokens.filter((t) => t.category === "spam_risk").length,
+      tokens,
+      apiMode: getApiMode(c.env),
+      scannedAt: new Date().toISOString(),
+    };
+    return c.json(report);
+  }
+
+  // Public keyless fallback: Solana RPC + CoinGecko tokens/multi
+  const { solBalance, holdings } = await fetchSolanaWalletAccounts(
+    c.env,
+    walletAddress
+  );
   const report = await buildWalletScanReport(
     c.env,
     walletAddress,
