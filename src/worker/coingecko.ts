@@ -53,38 +53,34 @@ async function cgOnchainFetch<T>(
   if (existing) return existing as Promise<T>;
 
   const run = (async (): Promise<T> => {
-    const base =
-      mode === "analyst"
-        ? "https://pro-api.coingecko.com/api/v3/onchain"
-        : "https://api.geckoterminal.com/api/v2";
-
     const headers: Record<string, string> = {
       Accept: "application/json",
       "User-Agent": "ClearCheck-Solana/1.0",
     };
+
+    let res: Response;
     if (mode === "analyst" && env.COINGECKO_API_KEY) {
-      headers["x-cg-pro-api-key"] = env.COINGECKO_API_KEY.trim();
-    }
-
-    let res = await fetch(`${base}${path}`, { headers });
-
-    if (res.status === 429 && mode === "public_onchain") {
-      await new Promise((r) => setTimeout(r, 1500));
-      res = await fetch(`${base}${path}`, { headers });
-    }
-
-    // Graceful fallback to public GeckoTerminal if Analyst key is invalid/rate-limited
-    if (
-      !res.ok &&
-      mode === "analyst" &&
-      (res.status === 401 || res.status === 403 || res.status === 429)
-    ) {
-      res = await fetch(`https://api.geckoterminal.com/api/v2${path}`, {
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "ClearCheck-Solana/1.0",
-        },
+      const key = env.COINGECKO_API_KEY.trim();
+      // Try Analyst / Pro endpoint first
+      res = await fetch(`https://pro-api.coingecko.com/api/v3/onchain${path}`, {
+        headers: { ...headers, "x-cg-pro-api-key": key },
       });
+      // If key is a CoinGecko Demo key (CG-...), transparently try Demo onchain endpoint
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        res = await fetch(`https://api.coingecko.com/api/v3/onchain${path}`, {
+          headers: { ...headers, "x-cg-demo-api-key": key },
+        });
+      }
+      // Last-resort public fallback
+      if (!res.ok && (res.status === 401 || res.status === 403 || res.status === 429)) {
+        res = await fetch(`https://api.geckoterminal.com/api/v2${path}`, { headers });
+      }
+    } else {
+      res = await fetch(`https://api.geckoterminal.com/api/v2${path}`, { headers });
+      if (res.status === 429) {
+        await new Promise((r) => setTimeout(r, 1500));
+        res = await fetch(`https://api.geckoterminal.com/api/v2${path}`, { headers });
+      }
     }
 
     if (res.status === 429) {
