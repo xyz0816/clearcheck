@@ -68,6 +68,7 @@ export interface TokenSafetyReport {
   address: string;
   name: string;
   symbol: string;
+  decimals: number;
   imageUrl: string | null;
   coingeckoCoinId: string | null;
   priceUsd: number | null;
@@ -146,6 +147,18 @@ export interface WalletTokenItem {
   volume24hUsd: number | null;
   category: "verified" | "caution" | "spam_risk";
   reason: string;
+}
+
+export interface JupiterQuoteCheck {
+  inputAmountUsd: number;
+  outputAmount: number;
+  effectivePriceUsd: number;
+  coingeckoPriceUsd: number | null;
+  gapVsCoingeckoPct: number | null;
+  priceImpactPct: number;
+  routeLabels: string[];
+  status: "fair" | "wide" | "danger";
+  guidance: string;
 }
 
 export interface WalletScanReport {

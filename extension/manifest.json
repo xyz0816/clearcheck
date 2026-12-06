@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "ClearCheck — Solana Pre-Swap Safety Companion",
+  "version": "1.0.0",
+  "description": "Right-click any Solana token address on X, Discord, or Solscan for a plain-English safety sheet powered by Coingecko API.",
+  "permissions": ["contextMenus"],
+  "host_permissions": ["https://clearcheck.jingqi-horror-site.workers.dev/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ClearCheck Solana Safety Check"
+  }
+}

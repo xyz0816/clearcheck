@@ -71,6 +71,7 @@ export function buildTokenSafetyReport(params: {
 
   const name = tAttrs?.name || iAttrs?.name || "Unknown Token";
   const symbol = tAttrs?.symbol || iAttrs?.symbol || "TOKEN";
+  const decimals = onChainMint.decimals ?? tAttrs?.decimals ?? 6;
   const imageUrl = tAttrs?.image_url || iAttrs?.image_url || null;
   const coingeckoCoinId = tAttrs?.coingecko_coin_id || iAttrs?.coingecko_coin_id || null;
   const priceUsd = num(tAttrs?.price_usd);
@@ -453,6 +454,7 @@ export function buildTokenSafetyReport(params: {
     address,
     name,
     symbol,
+    decimals,
     imageUrl,
     coingeckoCoinId,
     priceUsd,

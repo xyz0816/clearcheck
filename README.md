@@ -31,10 +31,11 @@
    - Are a few wallets holding most of the supply? (Top-10 holder concentration and wallet count)
    - Are traders buying or dumping right now? (Live buy vs. sell USD ratio across recent DEX trades)
    - Does Coingecko trust this token's track record? (GT Score breakdown and honeypot telemetry)
-2. **Before-You-Swap Size Check:** Enter any USD amount (for example `$100` or `$2,500`) to see estimated tokens received, your order's percentage of pool liquidity, and plain-English slippage guidance before opening Jupiter.
-3. **Shareable Solana Actions / Blinks:** Every inspected token gets a compliant `/api/actions/check/:address` Solana Action endpoint and a copyable `dial.to` Blink link so friends can preview the live safety verdict right inside wallets or social feeds.
-4. **Side-by-Side Token Compare:** Compare any two Solana mints across score, liquidity, authorities, holder spread, and live order flow.
-5. **Wallet Airdrop Scanner:** Connect Phantom / Solflare or paste any Solana wallet address to classify SPL and Token-2022 balances into **Liquid**, **Thin pool**, and **Spam risk** airdrops.
+2. **Live Jupiter Quote vs. Coingecko Spot Check:** Enter any USD amount (for example `$250` or `$2,500`) to query a live Solana DEX quote via Jupiter (`USDC -> Token`), compare the real execution price against Coingecko's spot price, inspect the DEX route hops and price impact, and flag dangerous quote gaps before swapping.
+3. **Chrome Extension Companion (`extension/`):** Load the unpacked Manifest V3 Chrome extension to right-click any Solana mint address on X, Discord, or Solscan ("Inspect Solana token with ClearCheck") or open the instant popup check without leaving your tab.
+4. **Shareable Solana Actions / Blinks:** Every inspected token gets a compliant `/api/actions/check/:address` Solana Action endpoint and a copyable `dial.to` Blink link so friends can preview the live safety verdict right inside wallets or social feeds.
+5. **Side-by-Side Token Compare:** Compare any two Solana mints across score, liquidity, authorities, holder spread, and live order flow.
+6. **Wallet Airdrop Scanner:** Connect Phantom / Solflare or paste any Solana wallet address to classify SPL and Token-2022 balances into **Liquid**, **Thin pool**, and **Spam risk** airdrops (catching real spoofed `USDC` phishing airdrops with near-zero liquidity).
 
 ---
 

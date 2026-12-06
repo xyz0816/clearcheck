@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -7,10 +7,15 @@ import {
   ExternalLink,
   HelpCircle,
   Link2,
+  Loader2,
   ShieldAlert,
   XCircle,
 } from "lucide-react";
-import type { CheckStatus, TokenSafetyReport } from "../../shared/types";
+import type {
+  CheckStatus,
+  JupiterQuoteCheck,
+  TokenSafetyReport,
+} from "../../shared/types";
 import {
   formatAgeHours,
   formatPct,
@@ -40,9 +45,52 @@ function statusMeta(status: CheckStatus) {
 
 export function SafetySheet({ report, onCompareWith }: SafetySheetProps) {
   const [tradeUsd, setTradeUsd] = useState<string>("250");
+  const [quote, setQuote] = useState<JupiterQuoteCheck | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [copiedAddr, setCopiedAddr] = useState(false);
   const [copiedBlink, setCopiedBlink] = useState(false);
   const [showBlinkJson, setShowBlinkJson] = useState(false);
+
+  useEffect(() => {
+    const amt = Number(tradeUsd);
+    if (!Number.isFinite(amt) || amt < 1) {
+      setQuote(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setQuoteLoading(true);
+      setQuoteError(null);
+      try {
+        const params = new URLSearchParams({
+          outputMint: report.address,
+          amountUsd: String(amt),
+          decimals: String(report.decimals),
+        });
+        if (report.priceUsd !== null) {
+          params.set("cgPriceUsd", String(report.priceUsd));
+        }
+        const res = await fetch(`/api/quote?${params.toString()}`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (!res.ok) {
+          setQuote(null);
+          setQuoteError(data.error || "No live Jupiter route");
+        } else {
+          setQuote(data);
+        }
+      } catch {
+        if (!cancelled) setQuoteError("Quote check unavailable");
+      } finally {
+        if (!cancelled) setQuoteLoading(false);
+      }
+    }, 320);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [report.address, report.decimals, report.priceUsd, tradeUsd]);
 
   const radius = 31;
   const circumference = 2 * Math.PI * radius;
@@ -387,13 +435,47 @@ export function SafetySheet({ report, onCompareWith }: SafetySheetProps) {
 
             <div className="sim-output tabular">
               <div className="sim-kv">
-                <span style={{ color: "var(--muted)" }}>Estimated received</span>
+                <span style={{ color: "var(--muted)" }}>
+                  Live Jupiter quote {quoteLoading ? <Loader2 size={12} className="spin" style={{ display: "inline", verticalAlign: "middle" }} /> : ""}
+                </span>
                 <strong>
-                  {estTokens !== null
-                    ? `${estTokens.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${report.symbol}`
-                    : "N/A"}
+                  {quote
+                    ? `${quote.outputAmount.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${report.symbol}`
+                    : estTokens !== null
+                      ? `${estTokens.toLocaleString("en-US", { maximumFractionDigits: 4 })} ${report.symbol}`
+                      : "N/A"}
                 </strong>
               </div>
+              {quote && (
+                <>
+                  <div className="sim-kv">
+                    <span style={{ color: "var(--muted)" }}>Quote vs Coingecko spot</span>
+                    <strong
+                      className={
+                        quote.status === "fair"
+                          ? "delta-up"
+                          : quote.status === "danger"
+                            ? "delta-down"
+                            : ""
+                      }
+                    >
+                      {quote.gapVsCoingeckoPct !== null
+                        ? `${quote.gapVsCoingeckoPct >= 0 ? "+" : ""}${quote.gapVsCoingeckoPct.toFixed(2)}%`
+                        : "N/A"}
+                    </strong>
+                  </div>
+                  <div className="sim-kv">
+                    <span style={{ color: "var(--muted)" }}>Jupiter price impact</span>
+                    <strong>{quote.priceImpactPct.toFixed(2)}%</strong>
+                  </div>
+                  <div className="sim-kv">
+                    <span style={{ color: "var(--muted)" }}>DEX route</span>
+                    <strong style={{ textAlign: "right" }}>
+                      {quote.routeLabels.slice(0, 2).join(" + ")}
+                    </strong>
+                  </div>
+                </>
+              )}
               <div className="sim-kv">
                 <span style={{ color: "var(--muted)" }}>Share of pool liquidity</span>
                 <strong>
@@ -401,18 +483,18 @@ export function SafetySheet({ report, onCompareWith }: SafetySheetProps) {
                 </strong>
               </div>
               <p style={{ margin: "0.35rem 0 0", color: "var(--muted)", lineHeight: 1.45 }}>
-                {sizeGuidance}
+                {quote ? quote.guidance : quoteError ? `${quoteError}. ${sizeGuidance}` : sizeGuidance}
               </p>
             </div>
 
             <div style={{ display: "flex", gap: "0.6rem", marginTop: "0.9rem", flexWrap: "wrap" }}>
               <a
-                href={report.links.jupiter}
+                href={`https://jup.ag/swap/USDC-${report.address}`}
                 target="_blank"
                 rel="noreferrer"
                 className="secondary-btn"
               >
-                Open route on Jupiter <ExternalLink size={13} />
+                Swap ${amountNum} on Jupiter <ExternalLink size={13} />
               </a>
               {onCompareWith && (
                 <button

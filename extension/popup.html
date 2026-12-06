@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>ClearCheck Companion</title>
+    <style>
+      body {
+        width: 340px;
+        margin: 0;
+        padding: 14px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: #f6f7f4;
+        color: #111613;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .brand {
+        font-weight: 800;
+        font-size: 16px;
+        letter-spacing: -0.02em;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .dot {
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        background: #0e6b47;
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+      }
+      form {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      input {
+        flex: 1;
+        padding: 8px 10px;
+        border: 1px solid #c6cec0;
+        border-radius: 8px;
+        font-size: 13px;
+        background: #fff;
+      }
+      button {
+        padding: 8px 12px;
+        border: 0;
+        border-radius: 8px;
+        background: #0e6b47;
+        color: #fff;
+        font-weight: 600;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #dde2d8;
+        border-radius: 10px;
+        padding: 12px;
+        font-size: 13px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        padding: 5px 0;
+        border-top: 1px solid #eef1ea;
+      }
+      .row:first-of-type {
+        border-top: 0;
+      }
+      .safe { color: #0e6b47; font-weight: 700; }
+      .caution { color: #925305; font-weight: 700; }
+      .danger { color: #b42318; font-weight: 700; }
+      .foot {
+        margin-top: 10px;
+        font-size: 11px;
+        color: #4b564e;
+        display: flex;
+        justify-content: space-between;
+      }
+      a { color: #0e6b47; text-decoration: none; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <div class="brand"><span class="dot">✓</span> ClearCheck</div>
+      <a href="https://clearcheck.jingqi-horror-site.workers.dev" target="_blank">Open Web App ↗</a>
+    </div>
+    <form id="f">
+      <input id="mint" placeholder="Paste Solana mint address" value="JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" />
+      <button type="submit">Check</button>
+    </form>
+    <div id="out" class="card">Loading live safety check...</div>
+    <div class="foot">
+      <span>Solana Mainnet RPC</span>
+      <span>Powered by <a href="https://www.coingecko.com/en/api/?utm_source=clearcheck&utm_medium=referral" target="_blank">Coingecko API</a></span>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

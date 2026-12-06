@@ -1,6 +1,11 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { TokenSafetyReport, WalletScanReport, WalletTokenItem } from "../shared/types";
+import type {
+  JupiterQuoteCheck,
+  TokenSafetyReport,
+  WalletScanReport,
+  WalletTokenItem,
+} from "../shared/types";
 import {
   extractTopPools,
   fetchMultiTokens,
@@ -194,6 +199,110 @@ app.get("/api/check/:address", async (c) => {
       404
     );
   }
+});
+
+app.get("/api/quote", async (c) => {
+  const outputMint = c.req.query("outputMint")?.trim() ?? "";
+  const amountUsd = Math.max(1, Math.min(1_000_000, Number(c.req.query("amountUsd") ?? 250) || 250));
+  const decimals = Math.max(0, Math.min(12, Number(c.req.query("decimals") ?? 6) || 6));
+  const cgPriceRaw = Number(c.req.query("cgPriceUsd") ?? "");
+  const coingeckoPriceUsd = Number.isFinite(cgPriceRaw) && cgPriceRaw > 0 ? cgPriceRaw : null;
+
+  if (!isValidSolanaAddress(outputMint)) {
+    return c.json({ error: "Invalid Solana token mint address." }, 400);
+  }
+
+  const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  if (outputMint === USDC_MINT) {
+    const check: JupiterQuoteCheck = {
+      inputAmountUsd: amountUsd,
+      outputAmount: amountUsd,
+      effectivePriceUsd: 1,
+      coingeckoPriceUsd: coingeckoPriceUsd ?? 1,
+      gapVsCoingeckoPct: 0,
+      priceImpactPct: 0,
+      routeLabels: ["1:1 USDC (no swap required)"],
+      status: "fair",
+      guidance: "USDC is the quote currency. No DEX swap slippage applies.",
+    };
+    return c.json(check);
+  }
+
+  const inAmountRaw = Math.round(amountUsd * 1_000_000);
+  const endpoints = [
+    `https://lite-api.jup.ag/swap/v1/quote?inputMint=${USDC_MINT}&outputMint=${encodeURIComponent(outputMint)}&amount=${inAmountRaw}&slippageBps=50`,
+    `https://api.jup.ag/swap/v1/quote?inputMint=${USDC_MINT}&outputMint=${encodeURIComponent(outputMint)}&amount=${inAmountRaw}&slippageBps=50`,
+  ];
+
+  let jupData: {
+    outAmount?: string;
+    priceImpactPct?: string;
+    routePlan?: Array<{ swapInfo?: { label?: string } }>;
+  } | null = null;
+
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!res.ok) continue;
+      jupData = await res.json();
+      if (jupData?.outAmount) break;
+    } catch {
+      continue;
+    }
+  }
+
+  if (!jupData?.outAmount) {
+    return c.json({ error: "No live Jupiter DEX route found for this token size." }, 404);
+  }
+
+  const outputAmount = Number(jupData.outAmount) / Math.pow(10, decimals);
+  if (!Number.isFinite(outputAmount) || outputAmount <= 0) {
+    return c.json({ error: "Invalid Jupiter quote output." }, 502);
+  }
+
+  const effectivePriceUsd = amountUsd / outputAmount;
+  const priceImpactPct = Math.abs(Number(jupData.priceImpactPct ?? 0)) * 100;
+  const gapVsCoingeckoPct =
+    coingeckoPriceUsd !== null
+      ? ((effectivePriceUsd - coingeckoPriceUsd) / coingeckoPriceUsd) * 100
+      : null;
+
+  const routeLabels = Array.from(
+    new Set(
+      (jupData.routePlan ?? [])
+        .map((r) => r.swapInfo?.label)
+        .filter((l): l is string => Boolean(l))
+    )
+  );
+
+  const absGap = gapVsCoingeckoPct !== null ? Math.abs(gapVsCoingeckoPct) : 0;
+  let status: JupiterQuoteCheck["status"] = "fair";
+  let guidance =
+    "Jupiter route tracks Coingecko spot closely. Clean execution for this order size.";
+
+  if (priceImpactPct >= 5 || absGap >= 6) {
+    status = "danger";
+    guidance =
+      "Steep quote gap against Coingecko spot or heavy DEX price impact. Reduce trade size or wait for deeper liquidity.";
+  } else if (priceImpactPct >= 1.5 || absGap >= 2.2) {
+    status = "wide";
+    guidance =
+      "Noticeable spread vs Coingecko spot. Consider splitting into smaller swaps or checking limit orders.";
+  }
+
+  const result: JupiterQuoteCheck = {
+    inputAmountUsd: amountUsd,
+    outputAmount,
+    effectivePriceUsd,
+    coingeckoPriceUsd,
+    gapVsCoingeckoPct,
+    priceImpactPct,
+    routeLabels: routeLabels.length > 0 ? routeLabels : ["Solana DEX route"],
+    status,
+    guidance,
+  };
+
+  return c.json(result);
 });
 
 app.get("/api/compare", async (c) => {
