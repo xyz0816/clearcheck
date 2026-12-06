@@ -3,6 +3,7 @@
 **Know before you swap on Solana.** ClearCheck turns raw Solana on-chain telemetry and Coingecko market data into a plain-English pre-swap safety sheet that anyone new to crypto can understand in three seconds.
 
 - **Live Demo:** https://clearcheck.jingqi-horror-site.workers.dev
+- **GitHub Repository:** https://github.com/xyz0816/clearcheck
 - **Solana Blink Endpoint:** `https://clearcheck.jingqi-horror-site.workers.dev/api/actions/check/<SOLANA_MINT>`
 - **Demo Video:** *(3-minute walkthrough — added before Superteam Earn submission)*
 - **Track:** Long Tail Hackathon (Coingecko API × Superteam) — Consumer Apps
@@ -73,7 +74,7 @@ All market, pool, security, OHLCV, and trade data is proxied server-side through
 ### Setup & Start
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/xyz0816/clearcheck.git
 cd clearcheck
 npm install
 cp .env.example .dev.vars
