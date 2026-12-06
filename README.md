@@ -5,7 +5,7 @@
 - **Live Demo:** https://clearcheck.jingqi-horror-site.workers.dev
 - **GitHub Repository:** https://github.com/xyz0816/clearcheck
 - **Solana Blink Endpoint:** `https://clearcheck.jingqi-horror-site.workers.dev/api/actions/check/<SOLANA_MINT>`
-- **Demo Video:** *(3-minute walkthrough — added before Superteam Earn submission)*
+- **Demo Video (YouTube):** https://youtu.be/nUhFmaAbq50
 - **Track:** Long Tail Hackathon (Coingecko API × Superteam) — Consumer Apps
 
 ---
